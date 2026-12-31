@@ -1,0 +1,11 @@
+<!DOCTYPE html><meta charset="utf-8"><title>Nhận diện trên máy</title><script>
+// Khung ẩn: tìm khuôn mặt hoặc tách người ngay trên máy, ảnh không gửi đi đâu
+const m=new URLSearchParams(location.search).get('m'),load=u=>new Promise((a,b)=>{const e=document.createElement('script');e.src=u;e.onload=a;e.onerror=()=>b(Error('tai'));document.head.append(e)}),cv=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c};
+let S,kq;const chay=async c=>{kq=null;await S.send({image:c});return kq};
+const san=(async()=>{if(m==='mat'){await load('face_mesh.js');S=new FaceMesh({locateFile:f=>f});S.setOptions({maxNumFaces:4,refineLandmarks:true,minDetectionConfidence:.5,minTrackingConfidence:.5,staticImageMode:true})}else{await load('selfie_segmentation.js');S=new SelfieSegmentation({locateFile:f=>f});S.setOptions({modelSelection:0})}S.onResults(r=>kq=r);await S.initialize()})();san.catch(()=>{});
+addEventListener('message',async e=>{if(e.origin!==location.origin||!e.data?.bm)return;const{id,bm}=e.data,c=cv(bm.width,bm.height);c.getContext('2d').drawImage(bm,0,0);try{await san;if(m==='mat'){let F=(await chay(c))?.multiFaceLandmarks||[],o=F.map(f=>f.map(p=>[p.x,p.y]));
+// Mặt nhỏ trong ảnh rộng: soi từng phần
+if(!o.length){for(const[x,y]of[[.2,.05],[0,0],[.4,0],[0,.4],[.4,.4]]){const w=c.width*.6,h=c.height*.6,d=cv(Math.round(w*1.5),Math.round(h*1.5));d.getContext('2d').drawImage(c,x*c.width,y*c.height,w,h,0,0,d.width,d.height);for(const f of(await chay(d))?.multiFaceLandmarks||[]){const q=f.map(p=>[x+p.x*.6,y+p.y*.6]);if(!o.some(z=>Math.hypot(z[1][0]-q[1][0],z[1][1]-q[1][1])<.06))o.push(q)}}}
+parent.postMessage({id,ok:1,mat:o.slice(0,4)},location.origin)}else{const r=await chay(c),q=cv(256,Math.max(1,Math.round(256*c.height/c.width))),x=q.getContext('2d',{willReadFrequently:true});x.drawImage(r.segmentationMask,0,0,q.width,q.height);const d=x.getImageData(0,0,q.width,q.height).data,a=new Uint8Array(q.width*q.height);let mn=255;for(let i=0;i<a.length;i++){a[i]=d[i*4+3];mn=Math.min(mn,a[i])}if(mn===255)for(let i=0;i<a.length;i++)a[i]=d[i*4];parent.postMessage({id,ok:1,w:q.width,h:q.height,a},location.origin)}}catch(x){parent.postMessage({id,ok:0,loi:String(x?.message||x)},location.origin)}});
+parent.postMessage({san:1},location.origin);
+</script>
